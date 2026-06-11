@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+    <meta charset="UTF-8">
+    <title>Sensor Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background: #f4f6f9; margin: 0; }
+        header { background: #2c3e50; color: white; padding: 20px; text-align: center; font-size: 24px; }
+        .container { padding: 20px; max-width: 1000px; margin: auto; }
+        .card { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); margin-bottom: 20px; }
+        .form-row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+        input, select { padding: 10px; border-radius: 8px; border: 1px solid #ccc; flex: 1; }
+        button { padding: 10px 15px; border: none; border-radius: 8px; background: #3498db; color: white; cursor: pointer; }
+        button:hover { background: #2980b9; }
+        .sensor-item { padding: 10px; background: #ecf0f1; border-radius: 8px; margin-bottom: 8px; font-size: 14px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th, td { border: 1px solid #ccc; padding: 6px; text-align: center; font-size: 12px; }
+
+        /* login */
+        #loginPage { display: flex; justify-content: center; align-items: center; height: 100vh; }
+        #dashboard { display: none; }
+        .login-box { background: white; padding: 30px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); width: 300px; }
+    </style>
+</head>
+<body>
+
+<div id="loginPage">
+    <div class="login-box">
+        <h2>Login</h2>
+        <input type="text" id="studentNr" placeholder="Studentnummer"><br><br>
+        <input type="password" id="password" placeholder="Wachtwoord"><br><br>
+        <button onclick="login()">Inloggen</button>
+        <p id="error" style="color:red;"></p>
+    </div>
+</div>
+
+<div id="dashboard">
+<header>📊 Sensor Dashboard</header>
+
+<div class="container">
+
+<div class="card">
+    <h3>Nieuwe sensor verbinden</h3>
+
+    <div class="form-row">
+        <input type="text" id="sensorName" placeholder="Sensor naam">
+        <input type="text" id="sensorIP" placeholder="IP adres">
+    </div>
+
+    <div class="form-row">
+        <select id="protocol">
+            <option value="MQTT">MQTT</option>
+            <option value="LoRa">LoRa</option>
+            <option value="WebSocket">WebSockets</option>
+        </select>
+
+        <select id="interval">
+            <option value="1000">1s</option>
+            <option value="2000">2s</option>
+            <option value="5000">5s</option>
+        </select>
+
+        <select id="viewType">
+            <option value="chart">Grafiek</option>
+            <option value="table">Tabel</option>
+        </select>
+
+        <button onclick="connectSensor()">Verbind</button>
+    </div>
+
+    <div id="sensorList"></div>
+</div>
+
+<div class="card">
+    <h3>Weergave</h3>
+    <canvas id="chart"></canvas>
+    <div id="tables"></div>
+</div>
+
+</div>
+</div>
+
+<script>
+function login() {
+    const studentNr = document.getElementById('studentNr').value;
+    const password = document.getElementById('password').value;
+
+    if (studentNr === '123456' && password === 'test') {
+        document.getElementById('loginPage').style.display = 'none';
+        document.getElementById('dashboard').style.display = 'block';
+    } else {
+        document.getElementById('error').textContent = 'Onjuiste logingegevens';
+    }
+}
+
+const ctx = document.getElementById('chart').getContext('2d');
+
+const chart = new Chart(ctx, {
+    type: 'line',
+    data: {
+        labels: Array.from({ length: 20 }, (_, i) => i),
+        datasets: []
+    }
+});
+
+let sensorCount = 0;
+
+function randomColor() {
+    return `hsl(${Math.random() * 360}, 70%, 50%)`;
+}
+
+function generateDataset(type) {
+    if (type.toLowerCase().includes('batterij')) {
+        return Array.from({ length: 20 }, () => Math.floor(Math.random() * 100));
+    }
+    return Array.from({ length: 20 }, () => Math.floor(Math.random() * 100));
+}
+
+function connectSensor() {
+    const name = document.getElementById('sensorName').value || `Sensor ${++sensorCount}`;
+    const ip = document.getElementById('sensorIP').value;
+    const protocol = document.getElementById('protocol').value;
+    const interval = document.getElementById('interval').value;
+    const viewType = document.getElementById('viewType').value;
+
+    if (!ip) return alert('IP verplicht');
+
+    const data = generateDataset(name);
+
+    if (viewType === 'chart') {
+        chart.data.datasets.push({ label: name, data, borderColor: randomColor() });
+        chart.update();
+    } else {
+        const table = document.createElement('table');
+        table.innerHTML = '<tr>' + data.map((_,i)=>`<th>${i}</th>`).join('') + '</tr>' +
+                          '<tr>' + data.map(v=>`<td>${v}</td>`).join('') + '</tr>';
+        document.getElementById('tables').appendChild(table);
+    }
+
+    const item = document.createElement('div');
+    item.className = 'sensor-item';
+    item.innerHTML = `${name}<br>IP: ${ip}<br>${protocol} | ${interval/1000}s | ${viewType}`;
+    document.getElementById('sensorList').appendChild(item);
+}
+</script>
+
+</body>
+</html>

@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard Prototype</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/chart.js">
+<style>
+  /* Basisstijlen en thema */
+  body { margin:0; font-family: Arial, sans-serif; transition: background 0.3s, color 0.3s; }
+  body.light { background: #f5f5f5; color: #222; }
+  body.dark { background: #222; color: #f5f5f5; }
+
+  /* Login pagina */
+  .login-container { display:flex; justify-content:center; align-items:center; height:100vh; }
+  .login-box { background:#fff; padding:20px; border-radius:10px; box-shadow:0 0 10px rgba(0,0,0,0.2); }
+  .dark .login-box { background:#333; color:#fff; }
+  input { display:block; width:300px; max-width:100%; margin:10px 0; padding:10px; border-radius:5px; border:1px solid #ccc; }
+  button { padding:10px 20px; border:none; border-radius:5px; cursor:pointer; }
+  .error { color:red; font-size:0.9em; }
+
+  /* Dashboard en sidebar */
+  .dashboard { display:flex; height:100vh; overflow:hidden; }
+  .sidebar { width:200px; background:#eee; padding:10px; transition: transform 0.3s; overflow:hidden; position:relative; }
+  .sidebar.hidden { transform: translateX(180px); }
+  .dark .sidebar { background:#333; }
+  .sidebar h3 { margin-top:0; }
+  .device { cursor:pointer; padding:10px; margin:5px 0; background:#ddd; border-radius:5px; }
+  .dark .device { background:#555; }
+  .content { flex:1; padding:20px; overflow:auto; }
+  .theme-toggle { cursor:pointer; padding:10px; border-radius:5px; background:#ccc; margin-top:20px; display:block; }
+  .dark .theme-toggle { background:#555; color:#fff; }
+
+  /* Tabellen */
+  table { border-collapse: collapse; margin-top:20px; max-width:100%; }
+  th, td { border:1px solid #999; padding:5px 10px; text-align:center; }
+  table.auto-size { width:auto; display:inline-table; }
+
+  /* Sidebar container rechts */
+  .dashboard-container { display:flex; flex:1; }
+  .sidebar-container { position: fixed; top:0; right:0; height:100%; display:flex; flex-direction:column; }
+  .sidebar-container .sidebar { width:200px; }
+
+  /* Grafiek container schaalbaar */
+  #dataContainer canvas { width:100% !important; max-height:70vh !important; }
+</style>
+</head>
+<body class="light">
+
+<!-- Login scherm -->
+<div id="loginScreen" class="login-container">
+  <div class="login-box">
+    <h2>Login</h2>
+    <input type="email" id="email" placeholder="Email (studentnummer@hr.nl)">
+    <input type="password" id="password" placeholder="Wachtwoord">
+    <button onclick="login()">Inloggen</button>
+    <div id="errorMsg" class="error"></div>
+  </div>
+</div>
+
+<!-- Dashboard scherm -->
+<div id="dashboard" class="dashboard" style="display:none;">
+  <div class="content">
+    <h2 id="deviceTitle">Selecteer een apparaat</h2>
+    <div>
+      <button onclick="showTable()">Tabel</button>
+      <button onclick="showChart('line')">Lijn</button>
+      <button onclick="showChart('bar')">Staaf</button>
+    </div>
+    <div id="dataContainer"></div>
+  </div>
+
+  <!-- Sidebar rechts -->
+  <div class="sidebar-container" onmouseenter="showSidebar()" onmouseleave="hideSidebar()">
+    <div id="sidebar" class="sidebar hidden">
+      <h3>Apparaten</h3>
+      <div id="deviceList"></div>
+      <div class="theme-toggle" onclick="toggleTheme()">Toggle Light/Dark</div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+/* Validatie login */
+const validEmail = "studentnummer@hr.nl";
+const validPassword = "wachtwoord";
+
+/* Dummy data apparaten */
+const devices = [
+  { name: "Temperatuur", key: "temperature", unit: "°C", data: generateData(24, 15, 30) },
+  { name: "Wind", key: "wind", unit: "", data: { speed: generateData(24,0,50), dir: generateData(24,0,360) } },
+  { name: "Zonnepaneel", key: "solar", unit: "kWh", data: generateData(24, 0, 5) },
+  { name: "Luchtvochtigheid", key: "humidity", unit: "%", data: generateData(24, 20, 100) }
+];
+
+let currentDevice = null;
+let chartInstance = null;
+
+/* Functie login */
+function login() {
+  const email = document.getElementById('email').value;
+  const password = document.getElementById('password').value;
+  const errorMsg = document.getElementById('errorMsg');
+  if(email === validEmail && password === validPassword) {
+    document.getElementById('loginScreen').style.display='none';
+    document.getElementById('dashboard').style.display='flex';
+    populateDevices();
+  } else {
+    errorMsg.textContent = 'Ongeldige email of wachtwoord';
+  }
+}
+
+/* Vul apparaten in sidebar */
+function populateDevices() {
+  const deviceList = document.getElementById('deviceList');
+  deviceList.innerHTML = '';
+  devices.forEach(device => {
+    const div = document.createElement('div');
+    div.className = 'device';
+    div.textContent = device.name;
+    div.onclick = () => selectDevice(device);
+    deviceList.appendChild(div);
+  });
+}
+
+/* Selecteer apparaat */
+function selectDevice(device) {
+  currentDevice = device;
+  document.getElementById('deviceTitle').textContent = device.name;
+  showTable();
+}
+
+/* Converteer graden naar windrichting in woorden */
+function degreesToDirection(deg) {
+  const directions = ['Noord','Noord-Oost','Oost','Zuid-Oost','Zuid','Zuid-West','West','Noord-West'];
+  const index = Math.round(deg / 45) % 8;
+  return directions[index];
+}
+
+/* Toon tabel */
+function showTable() {
+  if(!currentDevice) return;
+  const container = document.getElementById('dataContainer');
+  let html = '<table class="auto-size"><tr>';
+
+  if(currentDevice.key === 'wind') {
+    html += '<th>Tijd</th><th>Windkracht (km/h)</th><th>Windrichting</th></tr>';
+    for(let i=0;i<currentDevice.data.speed.length;i++){
+      const dirText = degreesToDirection(currentDevice.data.dir[i]);
+      html += `<tr><td>${i}:00</td><td>${currentDevice.data.speed[i]}</td><td>${dirText}</td></tr>`;
+    }
+  } else {
+    html += `<th>Tijd</th><th>Waarde (${currentDevice.unit})</th></tr>`;
+    currentDevice.data.forEach((d,i) => {
+      html += `<tr><td>${i}:00</td><td>${d}</td></tr>`;
+    });
+  }
+  html += '</table>';
+  container.innerHTML = html;
+
+  // Verwijder bestaande grafiek als aanwezig
+  if(chartInstance) { chartInstance.destroy(); chartInstance=null; }
+}
+
+/* Toon grafiek */
+function showChart(type) {
+  if(!currentDevice) return;
+  const container = document.getElementById('dataContainer');
+  container.innerHTML = '<canvas id="deviceChart"></canvas>';
+  const ctx = document.getElementById('deviceChart').getContext('2d');
+  if(chartInstance) chartInstance.destroy();
+
+  let labels, dataSets;
+  if(currentDevice.key === 'wind'){
+    labels = currentDevice.data.speed.map((_,i)=>i+':00');
+    dataSets = [
+      { label: 'Windkracht (km/h)', data: currentDevice.data.speed, borderColor:'rgba(54,162,235,1)', backgroundColor:'rgba(54,162,235,0.5)'}
+      // Windrichting in grafiek blijft graden
+    ];
+  } else {
+    labels = currentDevice.data.map((_,i)=>i+':00');
+    dataSets = [{ label: currentDevice.name + ' ('+currentDevice.unit+')', data: currentDevice.data, borderColor:'rgba(54,162,235,1)', backgroundColor:'rgba(54,162,235,0.5)'}];
+  }
+
+  chartInstance = new Chart(ctx, {
+    type: type,
+    data: { labels: labels, datasets: dataSets },
+    options: { responsive:true, maintainAspectRatio:false, plugins:{legend:{display:true}} }
+  });
+}
+
+/* Toggle light/dark mode */
+function toggleTheme() { document.body.className = document.body.className === 'light' ? 'dark' : 'light'; }
+
+/* Sidebar hover */
+function showSidebar() { document.getElementById('sidebar').classList.remove('hidden'); }
+function hideSidebar() { document.getElementById('sidebar').classList.add('hidden'); }
+
+/* Genereer dummy data */
+function generateData(points, min, max) { const data = []; for(let i=0;i<points;i++) { data.push(Math.floor(Math.random()*(max-min+1))+min); } return data; }
+</script>
+</body>
+</html>

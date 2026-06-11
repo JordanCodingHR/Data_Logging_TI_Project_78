@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Dashboard Prototype 1</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@300;400;600&display=swap');
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0d1117;
+      --surface: #161b22;
+      --surface2: #1c2330;
+      --border: #30363d;
+      --accent: #00e5a0;
+      --accent2: #0070f3;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --sidebar-w: 240px;
+      --sidebar-collapsed: 52px;
+    }
+
+    body {
+      font-family: 'IBM Plex Sans', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* ── SIDEBAR ── */
+    #sidebar {
+      width: var(--sidebar-collapsed);
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      transition: width 0.3s ease;
+      overflow: hidden;
+      flex-shrink: 0;
+      position: relative;
+      z-index: 10;
+    }
+    #sidebar.open { width: var(--sidebar-w); }
+
+    #toggle-btn {
+      width: 52px;
+      height: 52px;
+      background: none;
+      border: none;
+      border-bottom: 1px solid var(--border);
+      color: var(--accent);
+      font-size: 22px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: background 0.2s;
+    }
+    #toggle-btn:hover { background: var(--surface2); }
+
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 14px 15px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.2s;
+      border-bottom: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 14px;
+    }
+    .nav-item:hover { background: var(--surface2); color: var(--text); }
+    .nav-item .icon { font-size: 18px; flex-shrink: 0; width: 22px; text-align: center; }
+    .nav-label { opacity: 0; transition: opacity 0.2s; }
+    #sidebar.open .nav-label { opacity: 1; }
+
+    /* ── MAIN ── */
+    #main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    header {
+      height: 52px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      padding: 0 24px;
+      gap: 12px;
+    }
+    header h1 { font-size: 14px; font-family: 'IBM Plex Mono', monospace; color: var(--accent); letter-spacing: 0.08em; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+
+    .content {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 340px;
+      gap: 20px;
+      padding: 24px;
+      overflow: auto;
+    }
+
+    /* ── CHART PANEL ── */
+    .chart-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .panel-title {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+
+    canvas { width: 100% !important; }
+
+    /* ── TABLE PANEL ── */
+    .table-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      overflow-y: auto;
+    }
+
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    thead th {
+      padding: 8px 10px;
+      text-align: left;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 10px;
+      letter-spacing: 0.1em;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+    }
+    tbody tr { border-bottom: 1px solid #1e242c; transition: background 0.15s; }
+    tbody tr:hover { background: var(--surface2); }
+    tbody td { padding: 9px 10px; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 12px;
+      font-size: 11px;
+      font-family: 'IBM Plex Mono', monospace;
+    }
+    .badge.ok { background: rgba(0,229,160,0.12); color: var(--accent); }
+    .badge.warn { background: rgba(255,170,0,0.12); color: #ffaa00; }
+  </style>
+</head>
+<body>
+
+<!-- SIDEBAR LEFT -->
+<nav id="sidebar">
+  <button id="toggle-btn" onclick="toggleSidebar()">☰</button>
+  <div class="nav-item"><span class="icon">📊</span><span class="nav-label">Overzicht</span></div>
+  <div class="nav-item"><span class="icon">📡</span><span class="nav-label">Sensoren</span></div>
+  <div class="nav-item"><span class="icon">📁</span><span class="nav-label">Datasets</span></div>
+  <div class="nav-item"><span class="icon">⚙️</span><span class="nav-label">Instellingen</span></div>
+  <div class="nav-item"><span class="icon">🔔</span><span class="nav-label">Meldingen</span></div>
+</nav>
+
+<!-- MAIN CONTENT -->
+<div id="main">
+  <header>
+    <div class="dot"></div>
+    <h1>DATALAB · RDM CAMPUS · DASHBOARD PROTOTYPE 1</h1>
+  </header>
+  <div class="content">
+
+    <!-- CHART LEFT -->
+    <div class="chart-panel">
+      <div class="panel-title">Sensordata — Live meting (lijndiagram)</div>
+      <canvas id="lineChart" height="280"></canvas>
+    </div>
+
+    <!-- TABLE RIGHT -->
+    <div class="table-panel">
+      <div class="panel-title">Sensorwaarden — Tabel</div>
+      <table>
+        <thead>
+          <tr>
+            <th>Sensor</th>
+            <th>Waarde</th>
+            <th>Eenheid</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Temp A1</td><td>21.4</td><td>°C</td><td><span class="badge ok">OK</span></td></tr>
+          <tr><td>Vochtigheid B2</td><td>58</td><td>%</td><td><span class="badge ok">OK</span></td></tr>
+          <tr><td>CO₂ C3</td><td>812</td><td>ppm</td><td><span class="badge warn">HOOG</span></td></tr>
+          <tr><td>Licht D4</td><td>430</td><td>lux</td><td><span class="badge ok">OK</span></td></tr>
+          <tr><td>Druk E5</td><td>1013</td><td>hPa</td><td><span class="badge ok">OK</span></td></tr>
+          <tr><td>Temp F6</td><td>19.8</td><td>°C</td><td><span class="badge ok">OK</span></td></tr>
+          <tr><td>Geluid G7</td><td>44</td><td>dB</td><td><span class="badge ok">OK</span></td></tr>
+          <tr><td>PM2.5 H8</td><td>18</td><td>µg/m³</td><td><span class="badge warn">MATIG</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+  function toggleSidebar() {
+    document.getElementById('sidebar').classList.toggle('open');
+  }
+
+  const labels = ['08:00','09:00','10:00','11:00','12:00','13:00','14:00','15:00','16:00'];
+  const rand = (base, spread) => labels.map(() => +(base + (Math.random()-0.5)*spread).toFixed(1));
+
+  new Chart(document.getElementById('lineChart'), {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        { label: 'Temperatuur (°C)', data: rand(21,4), borderColor: '#00e5a0', backgroundColor: 'rgba(0,229,160,0.07)', tension: 0.4, pointRadius: 4, pointBackgroundColor: '#00e5a0' },
+        { label: 'CO₂ / 40 (ppm)', data: rand(20,6), borderColor: '#0070f3', backgroundColor: 'rgba(0,112,243,0.07)', tension: 0.4, pointRadius: 4, pointBackgroundColor: '#0070f3' },
+      ]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { labels: { color: '#8b949e', font: { family: 'IBM Plex Mono', size: 11 } } } },
+      scales: {
+        x: { ticks: { color: '#8b949e' }, grid: { color: '#1e242c' } },
+        y: { ticks: { color: '#8b949e' }, grid: { color: '#1e242c' } }
+      }
+    }
+  });
+</script>
+</body>
+</html>
